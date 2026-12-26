@@ -1,4 +1,9 @@
-import Utils, { browserPrefix } from '../../common/utils';
+import Utils, {
+    browserPrefix,
+    getColorfulStrokeUrl,
+    isDmEggEnabled,
+    isVipColorfulEnabled,
+} from '../../common/utils';
 import Render from './render';
 import { imgObj } from '../preload-img';
 import enterprise from '../../less/enterprise.svg';
@@ -197,7 +202,7 @@ class CSS3Render extends Render {
         div.className = className;
         div.style.cssText = divCssText;
 
-        if (textData.picture) {
+        if (textData.picture && isDmEggEnabled(config)) {
             const data: any = imgObj[textData.picture];
             if (data) {
                 // const scale = 0.3 * this.fontSizeScale(config);
@@ -207,6 +212,52 @@ class CSS3Render extends Render {
                 div.innerHTML = `<img src="${textData.picture}" style="width:${width}px;height:${height}px;">`;
                 div.style.width = `${width}px`;
                 div.style.height = `${height}px`;
+            }
+        }
+        // 新版彩蛋弹幕（前缀/后缀图）与会员彩色弹幕（渐变文字）
+        const prefixImage = isDmEggEnabled(config) ? textData.prefixImg : '';
+        const suffixImage = isDmEggEnabled(config) ? textData.suffixImg : '';
+        const colorfulStroke = isVipColorfulEnabled(config) ? getColorfulStrokeUrl(textData.colorfulImg) : '';
+        if (
+            (prefixImage || suffixImage || colorfulStroke) &&
+            !textData.picture &&
+            !textData.headImg &&
+            !textData.likes &&
+            !(textData.attr === 2 && !textData.vDanmaku)
+        ) {
+            let content = htmlEncode(text);
+            if (colorfulStroke) {
+                // 会员彩色弹幕：文字主体为白色，文字边缘（描边）使用左红右蓝的渐变资源
+                // 底层用渐变色铺满加粗描边的字形，上层白色文字盖住内部，只露出渐变边缘
+                const strokeWidth = Math.max(2, Number((fontSize * 0.15).toFixed(2)));
+                const strokeStyle =
+                    `background-image:url(${colorfulStroke});background-size:100% 100%;background-repeat:no-repeat;` +
+                    `color:transparent;-webkit-text-fill-color:transparent;` +
+                    `-webkit-background-clip:text;background-clip:text;-moz-background-clip:text;` +
+                    `-webkit-text-stroke:${strokeWidth}px transparent;text-shadow:none;` +
+                    `display:block;position:absolute;left:0;top:0;width:100%;height:100%;` +
+                    `pointer-events:none;-webkit-user-select:none;user-select:none;`;
+                const fillStyle =
+                    `position:relative;display:block;color:#fff;-webkit-text-fill-color:#fff;text-shadow:none;`;
+                content =
+                    `<span class="${prefix}-colorful" style="position:relative;display:inline-block;color:#fff;text-shadow:none;">` +
+                    `<span class="${prefix}-colorful-stroke" aria-hidden="true" style="${strokeStyle}">${content}</span>` +
+                    `<span class="${prefix}-colorful-text" style="${fillStyle}">${content}</span>` +
+                    `</span>`;
+            }
+            const eggImage = (url?: string) => {
+                if (!url) return '';
+                const data: any = imgObj[url];
+                if (!data) return '';
+                const imgHeight = fontSize * 1.2;
+                const imgWidth = data.height ? (data.width * imgHeight) / data.height : imgHeight;
+                return `<img class="${prefix}-egg-img" src="${url}" style="height:${imgHeight}px;width:${imgWidth}px;flex:none;">`;
+            };
+            div.innerHTML = eggImage(prefixImage) + content + eggImage(suffixImage);
+            if (prefixImage || suffixImage) {
+                // 新版播放器弹幕容器为 flex + 垂直居中，图标高度 = 1.2 × 字号
+                div.style.display = 'flex';
+                div.style.alignItems = 'center';
             }
         }
         divAppendStatus && this.parent.appendChild(div);

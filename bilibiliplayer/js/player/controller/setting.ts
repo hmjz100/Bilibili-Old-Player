@@ -51,6 +51,8 @@ type FilterType = 'filterTypeTop' | 'filterTypeBottom' | 'filterTypeScroll' | 'f
 interface ISettingItemInterface {
     skipheadtail?: Checkbox;
     danmakuplugins?: Checkbox;
+    vipColorful?: Checkbox;
+    dmEgg?: Checkbox;
     danmakunumber?: Slider;
     videospeed?: Selectmenu;
     autopart?: Checkbox;
@@ -494,6 +496,20 @@ class Setting {
                 }
             }
         });
+        this.settingItem.vipColorful = new Checkbox(setting.find(`${prefix}vipcolorful`), {
+            label: "弹幕会员彩色",
+
+            change: (e: IEvent) => {
+                player.set("setting_config", "vipColorful", e.value);
+            }
+        });
+        this.settingItem.dmEgg = new Checkbox(setting.find(`${prefix}dmegg`), {
+            label: "彩蛋弹幕",
+
+            change: (e: IEvent) => {
+                player.set("setting_config", "dmEgg", e.value);
+            }
+        });
 
         player.userLoadedCallback(info => {
             if (info.role === STATE.USER_ADVANCED || info.role === STATE.USER_VIP) {
@@ -742,6 +758,12 @@ class Setting {
                     <div class="${this.prefix}-fl ${this.prefix}-setting-wrap-danmakuplugins" data-tooltip="1" data-text="含高赞弹幕，刷新页面才可以生效" data-position="bottom-center" data-change-mode="1">
 						<input type="checkbox" class="${this.prefix}-setting-danmakuplugins" />
 					</div>
+                    <div class="${this.prefix}-fl" data-tooltip="1" data-text="显示大会员专属的渐变彩色弹幕样式" data-position="bottom-center" data-change-mode="1">
+                        <input type="checkbox" class="${this.prefix}-setting-vipcolorful" />
+                    </div>
+                    <div class="${this.prefix}-fl" data-tooltip="1" data-text="显示彩蛋弹幕（如电影彩蛋的前缀图片）" data-position="bottom-center" data-change-mode="1">
+                        <input type="checkbox" class="${this.prefix}-setting-dmegg" />
+                    </div>
                     <div class="${this.prefix}-fl" data-tooltip="1" data-text="打勾视频将自动跳转，方块将提示是否跳转" data-position="bottom-center" data-change-mode="1" style="display: none;">
 						<input type="checkbox" class="${this.prefix}-setting-skipheadtail" />
 					</div>

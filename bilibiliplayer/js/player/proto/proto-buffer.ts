@@ -4,8 +4,14 @@ import dmproto from '../../const/dm.json';
 export interface IDmResponse {
     data: {
         elems: IDmData[];
+        /** 会员彩色弹幕的渐变资源列表（DmSegMobileReply.colorful_src） */
+        colorfulSrc?: IDmColorful[];
     };
     loadTime: number;
+}
+export interface IDmColorful {
+    type?: number;
+    src?: string;
 }
 export interface IDmReject {
     data: any;
@@ -79,6 +85,16 @@ export interface IDmData {
     pool: number;
     attr: number;
     action?: string;
+    /** 新版特殊弹幕（彩蛋、高级样式）的 animation JSON */
+    animation?: string;
+    /** 新版弹幕附加字段 */
+    extra?: string;
+    /** 会员彩色弹幕类型（如 60001 大会员渐变彩色） */
+    colorful?: number;
+    /** 弹幕来源类型等（新版新增字段，按需使用） */
+    type?: number;
+    oid?: number;
+    dm_from?: number;
 }
 export interface IDMSetting {
     dmSwitch: boolean;

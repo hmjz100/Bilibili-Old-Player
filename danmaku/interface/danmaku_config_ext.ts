@@ -28,6 +28,10 @@ export default interface IDanmakuConfigExtInterface {
     isRecycling: boolean;
     verticalDanmaku: boolean;
     preTime: number;
+    /** 显示彩蛋弹幕（前缀/后缀图片） */
+    dmEgg?: boolean;
+    /** 显示会员彩色弹幕（渐变） */
+    vipColorful?: boolean;
 
     danmakuFilter: (danmaku: ITextDataInterface) => boolean;
     danmakuInserting: (danmaku: ITextDataInterface) => void;

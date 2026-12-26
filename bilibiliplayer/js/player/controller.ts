@@ -1,7 +1,7 @@
 import STATE from './state';
 import SessionController from './session-controller';
 import StartButton from './controller/start-button';
-import NextButton from './controller/next-button';
+import NextButton, { hasFestivalPlaylist } from './controller/next-button';
 import TimeLabel from './controller/time-label';
 import VolumeBar from './controller/volume-bar';
 import AutoPlay from './controller/auto-button';
@@ -216,7 +216,10 @@ class Controller {
             }
         }
         if (!this.nextButton) {
-            if (this.player.playlistNoView) {
+            if (hasFestivalPlaylist()) {
+                // 活动页右侧视频选集：有下一个时使用旧版增强播放器原有的「下一个」按钮
+                this.nextButton = new NextButton(this);
+            } else if (this.player.playlistNoView) {
                 this.nextButton = new NextButton(this);
             } else if (this.player.playlist) {
                 this.nextButton = new NextButton(this);

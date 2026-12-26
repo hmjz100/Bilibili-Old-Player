@@ -82,8 +82,10 @@ import heart from '../../svg/heart.svg';
 import iconed from '../../svg/iconed.svg';
 import dove from '../../svg/dove.svg';
 import reserve from '../../svg/reserve.svg';
+import bilibiliLogoBlue from '../../svg/bilibili-logo-blue.svg';
 
 const raw = {
+    bilibiliLogoBlue,
     auto,
     arrow,
     autoClose,

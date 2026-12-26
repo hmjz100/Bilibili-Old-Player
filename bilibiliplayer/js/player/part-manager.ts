@@ -38,6 +38,33 @@ export interface IPartsInfo {
 	premiereBadge?: string;
 }
 
+/** 活动页「视频选集」对应的分P列表（数据来自页面 __INITIAL_STATE__.videoSections） */
+function getFestivalEpisodeParts(): any[] {
+	if (!/\/festival\//.test(location.pathname)) return [];
+	const state: any = (window as any).__INITIAL_STATE__;
+	const sections = state && state.videoSections;
+	if (!Array.isArray(sections)) return [];
+	const list: any[] = [];
+	for (const section of sections) {
+		const episodes = section && section.episodes;
+		if (!Array.isArray(episodes)) continue;
+		for (const episode of episodes) {
+			const pages = episode.pages && episode.pages.length ? episode.pages : [{ cid: episode.cid, part: episode.title }];
+			for (const page of pages) {
+				list.push({
+					cid: Number(page.cid || episode.cid),
+					aid: episode.aid,
+					bvid: episode.bvid,
+					part: page.part || episode.title,
+					title: episode.title,
+					page: list.length + 1,
+				});
+			}
+		}
+	}
+	return list;
+}
+
 class PartManager {
 	private player: Player;
 	private prefix: string;
@@ -170,6 +197,14 @@ class PartManager {
 	// 加载分p列表
 	loadParts(success: Function, error: Function) {
 		if (this.partsInfo) {
+			success(this.partsInfo);
+			return;
+		}
+		// 活动页右侧视频选集：用页面提供的视频列表当作分P列表，供原有「下一个」/分P 逻辑（callNextPart）通用处理
+		const festivalParts = getFestivalEpisodeParts();
+		if (festivalParts.length) {
+			this.parts = festivalParts;
+			this.parseParts(festivalParts);
 			success(this.partsInfo);
 			return;
 		}
@@ -321,9 +356,9 @@ class PartManager {
 							badgeType: item.badge_type,
 							cid: item.cid,
 							forFlag: item.cid,
-							aid: this.player.config.aid,
-							bvid: this.player.config.bvid,
-							title: `P${item.page} ${item.part}`,
+							aid: item.aid || this.player.config.aid,
+							bvid: item.bvid || this.player.config.bvid,
+							title: item.aid ? item.title || item.part : `P${item.page} ${item.part}`,
 						};
 					}
 				}
@@ -380,8 +415,10 @@ class PartManager {
 				}
 			} else {
 				cid = this.search(p);
-				aid = player.config.aid;
-				bvid = player.config.bvid;
+				// UGC 分P 列表也可能跨稿件（活动页选集）：优先取列表项自己的 aid/bvid
+				const targetPart = data[(<number>p) - 1] || data[index];
+				aid = (targetPart && (targetPart.aid || targetPart.avid)) || player.config.aid;
+				bvid = (targetPart && targetPart.bvid) || player.config.bvid;
 			}
 			litsItem = {
 				aid,

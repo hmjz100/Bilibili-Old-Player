@@ -593,6 +593,36 @@ async function parse(body: any, enableSSLStream?: any, reject?: any, playurl?: a
 			acceptQuality = [2];
 		}
 	}
+	// 实际可播放的清晰度以 playurl 真正返回的流为准（如未登录时接口 accept_quality 仍列到 1080P，但 dash/durl 只有 480P、360P）
+	try {
+		const availableQuality: { [q: number]: boolean } = {};
+		const dash = data['dash'];
+		if (dash) {
+			(dash.video || []).forEach((v: any) => {
+				v && v.id != null && (availableQuality[Number(v.id)] = true);
+			});
+			// 部分清晰度只存在于杜比/HDR 等扩展流里
+			dash.dolby && Array.isArray(dash.dolby.video) && dash.dolby.video.forEach((v: any) => {
+				v && v.id != null && (availableQuality[Number(v.id)] = true);
+			});
+		}
+		Array.isArray(data['durl']) && data['durl'].forEach((d: any) => {
+			d && d.quality != null && (availableQuality[Number(d.quality)] = true);
+		});
+		const qualityIds = Object.keys(availableQuality).map(Number);
+		if (qualityIds.length && Array.isArray(acceptQuality)) {
+			const filteredQuality = acceptQuality.filter((q: any) => q === 0 || availableQuality[Number(q)]);
+			if (filteredQuality.length) {
+				acceptQuality = filteredQuality;
+			}
+			if (Array.isArray(supportFormats)) {
+				const filteredFormats = supportFormats.filter((f: any) => f && availableQuality[Number(f.quality)]);
+				if (filteredFormats.length) {
+					supportFormats = filteredFormats;
+				}
+			}
+		}
+	} catch (e) { }
 	let type = 'flv';
 	if (data['format'] && data['format'].indexOf('mp4') > -1) {
 		type = 'mp4';

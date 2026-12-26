@@ -22,6 +22,16 @@ class ColorPicker {
     private $levelWarning!: JQuery;
     private $callbackBtn!: JQuery;
     private inited = false;
+    /** 当前选择的会员彩色弹幕类型（0 为普通颜色） */
+    private colorful = 0;
+    private $colorfulRow: JQuery | null = null;
+    private colorfulPanel: { type: number; icon?: string; icon_web?: string }[] = [];
+    private colorfulLoaded = false;
+    /** 当前用户是否为有效大会员（决定是否展示会员彩色入口） */
+    private userVip = false;
+    /** 会员彩色在取色器中的渐变展示（取官方渐变图中段取样，左右两端各留少量过渡） */
+    private static readonly COLORFUL_GRADIENT =
+        'linear-gradient(90deg, #df56a3 0%, #c45ea9 17%, #aa66b0 33%, #9070b8 50%, #7875bc 67%, #5f7dc2 83%, #4286c9 100%)';
 
     private panelShowTimer!: number;
     private panelHideTimer!: number;
@@ -36,6 +46,8 @@ class ColorPicker {
                 onChange: function (color: string) { },
                 onOpen: function () { },
                 onClose: function () { },
+                /** 是否在调色板中展示「大会员专属弹幕颜色」 */
+                enableColorful: false,
             },
             config,
         );
@@ -43,6 +55,11 @@ class ColorPicker {
         this.triggerBtn = this.config.triggerBtn || this.container;
         this.prefix = player.prefix;
         this.config.triggerBtn.on('click', this.enopen.bind(this));
+        this.player.userLoadedCallback((status: any) => {
+            this.userVip = !!status && Number(status.vip_type) > 0 && Number(status.vip_status) === 1;
+            if (this.userVip) this.loadColorful();
+            this.syncColorfulVisibility();
+        });
         // this.globalEvents();
     }
     private globalEvents() {
@@ -164,6 +181,7 @@ class ColorPicker {
                 .appendTo(this.$inputGroup);
 
             this.$panel.html(this._getColorPanel());
+            this.initColorful();
 
             this.$loginBtn = $('<a href="javascript:void(0);" >')
                 .addClass(cssPrefix('mask-warning login-btn hover-show'))
@@ -195,10 +213,8 @@ class ColorPicker {
         const that = this;
 
         this.$panel
-            .on('mouseenter', '.color-span', function () {
-                !that.disabled && that.changeColor('', $(this));
-            })
             .on('click', '.color-span', function () {
+                if ($(this).hasClass('color-span-colorful')) return;
                 that.disabled = true;
                 that.changeColor('', $(this), true);
             });
@@ -249,11 +265,15 @@ class ColorPicker {
         $current.eq(0).addClass('active');
 
         color && this.$input.val(color);
-        color && this.$color.css('background-color', `#${color}`);
+        color && this.$color.css({ 'background-color': `#${color}`, 'background-image': 'none' });
 
         if (autoClose) {
             this.$panel.find('.color-span[data-active="1"]').attr('data-active', 0);
             $current.attr('data-active', 1);
+            // 选择了普通颜色：取消会员彩色选中状态
+            this.colorful = 0;
+            this.$panel.find('.color-span-colorful').removeClass('active').attr('data-active', 0);
+            this.$callbackBtn.css('background-image', '');
 
             this.activeColor = color;
 
@@ -269,9 +289,102 @@ class ColorPicker {
             }
 
             typeof this.config.onChange === 'function' &&
-                this.config.onChange({ color: parseInt(color, 16), value: color });
+                this.config.onChange({ color: parseInt(color, 16), value: color, colorful: 0 });
             this.close();
         }
+    }
+
+    /** 在调色板中创建「大会员专属弹幕颜色」入口（仅弹幕发送颜色选择启用） */
+    private initColorful() {
+        if (!this.config.enableColorful) return;
+        const that = this;
+        this.$colorfulRow = $('<div>')
+            .addClass(this._cssPrefix('colorful-row') + ' color-spans clearfix')
+            .hide()
+            .appendTo(this.$panel);
+        this.$colorfulRow.on('click', '.color-span-colorful', function (e: any) {
+            e.preventDefault();
+            e.stopPropagation();
+            that.selectColorful(Number($(this).attr('data-colorful')));
+        });
+        if (this.colorfulPanel.length) {
+            this.renderColorful();
+        } else if (this.userVip) {
+            this.loadColorful();
+        }
+    }
+    /** 会员彩色开关（高级设置里的「弹幕会员彩色」）关闭时不显示该色块 */
+    private isColorfulVisible() {
+        if (!this.config.enableColorful || !this.userVip || !this.colorfulPanel.length) return false;
+        const enabled = this.player.get ? this.player.get('setting_config', 'vipColorful') : true;
+        return enabled !== false;
+    }
+    private syncColorfulVisibility() {
+        if (!this.$colorfulRow) return;
+        this.$colorfulRow.toggle(this.isColorfulVisible());
+    }
+    /** 向新版接口获取可用的会员彩色样式列表 */
+    private loadColorful() {
+        if (this.colorfulLoaded || !this.config.enableColorful) return;
+        const oid = this.player.config && this.player.config.cid;
+        if (!oid) return;
+        this.colorfulLoaded = true;
+        const pid = (this.player.config && this.player.config.aid) || 0;
+        const url = `//api.bilibili.com/x/v2/dm/panel?oid=${oid}&pid=${pid}&type=1`;
+        fetch(url, { credentials: 'include' })
+            .then((res) => res.json())
+            .then((json) => {
+                const panel = json && json.code === 0 && json.data && json.data.colorful_panel;
+                this.colorfulPanel = Array.isArray(panel) ? panel : [];
+                this.renderColorful();
+            })
+            .catch(() => {
+                this.colorfulLoaded = false;
+            });
+    }
+    private renderColorful() {
+        if (!this.$colorfulRow) return;
+        const list = this.$colorfulRow;
+        list.empty();
+        if (!this.colorfulPanel.length) {
+            this.$colorfulRow.hide();
+            return;
+        }
+        this.colorfulPanel.forEach((item) => {
+            const $span = $('<span>')
+                .addClass('color-span color-span-colorful')
+                .attr('data-colorful', item.type)
+                .attr('title', '大会员专属弹幕颜色')
+                .css({ 'background-image': ColorPicker.COLORFUL_GRADIENT, 'background-size': '100% 100%' });
+            list.append($span);
+        });
+        this.syncColorfulVisibility();
+    }
+    /** 选择会员彩色弹幕样式：colorful 传类型值，颜色按新版播放器固定为白色 */
+    private selectColorful(type: number) {
+        if (!type) return;
+        this.colorful = type;
+        this.$panel.find('.color-span.active').removeClass('active');
+        this.$panel.find('.color-span[data-active="1"]').attr('data-active', 0);
+        const $target = this.$panel.find(`.color-span-colorful[data-colorful="${type}"]`);
+        $target.addClass('active').attr('data-active', 1);
+        this.activeColor = 'FFFFFF';
+        this.$input.val('FFFFFF');
+        this.$color.css({
+            'background-color': 'transparent',
+            'background-image': ColorPicker.COLORFUL_GRADIENT,
+            'background-size': '100% 100%',
+            'background-position': 'center',
+        });
+        this.$callbackBtn.css({
+            color: '#FFFFFF',
+            'background-color': 'transparent',
+            'background-image': ColorPicker.COLORFUL_GRADIENT,
+            'background-size': '100% 100%',
+            'background-position': 'center',
+        });
+        typeof this.config.onChange === 'function' &&
+            this.config.onChange({ color: parseInt('FFFFFF', 16), value: 'FFFFFF', colorful: type });
     }
 
     enopen() {
@@ -292,10 +405,24 @@ class ColorPicker {
             this._initialize();
         }
 
-        const $currentActive = this.$panel.find('.color-span.active');
-        const $lastActive = this.$panel.find('.color-span[data-active="1"]');
+        this.syncColorfulVisibility();
 
-        $currentActive !== $lastActive && this.changeColor('', $lastActive);
+        const $lastActive = this.$panel.find('.color-span[data-active="1"]');
+        this.$panel.find('.color-span.active').removeClass('active');
+        if ($lastActive.length) {
+            if ($lastActive.hasClass('color-span-colorful')) {
+                this.colorful = Number($lastActive.attr('data-colorful')) || this.colorful;
+                $lastActive.addClass('active');
+            } else {
+                this.colorful = 0;
+                const lastColor = $lastActive.attr('data-color') || '';
+                if (lastColor) {
+                    this.$input.val(lastColor);
+                    this.$color.css({ 'background-color': `#${lastColor}`, 'background-image': 'none' });
+                }
+                $lastActive.addClass('active');
+            }
+        }
 
         this.openStatus = 1;
         setTimeout(() => {
@@ -340,7 +467,9 @@ class ColorPicker {
                 break;
         }
 
-        this.changeColor('FFFFFF');
+        if (!this.colorful) {
+            this.changeColor('FFFFFF');
+        }
     }
 
     disable() {

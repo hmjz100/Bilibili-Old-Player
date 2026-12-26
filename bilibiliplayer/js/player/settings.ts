@@ -35,6 +35,10 @@ export interface BILIBILI_PLAYER_SETTINGS {
         audioHiRes: boolean; // 是否开启无损音频
         danmakunumber: number;
         danmakuplugins: boolean;
+        /** 弹幕会员彩色：显示大会员专属渐变彩色弹幕 */
+        vipColorful: boolean;
+        /** 彩蛋弹幕：显示彩蛋弹幕（前缀/后缀图） */
+        dmEgg: boolean;
     };
     video_status: {
         autopart: number;
@@ -124,7 +128,9 @@ export default <BILIBILI_PLAYER_SETTINGS>{
         dolbyAtmos: false, // 是否开启杜比音效
         audioHiRes: false, // 是否开启无损音频
         danmakunumber: -1,
-        danmakuplugins: true // 互动弹幕
+        danmakuplugins: true, // 互动弹幕
+        vipColorful: true, // 弹幕会员彩色
+        dmEgg: true // 彩蛋弹幕
     },
     video_status: {
         autopart: 1,

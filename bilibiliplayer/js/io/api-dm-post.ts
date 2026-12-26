@@ -23,6 +23,7 @@ interface IInData {
     mode: number; // 弹幕模式：1,4,5,6,7,8,9
     rnd: number; // 发送时带的随机数
     plat: number; // 0:Unknow,1:Web,2:Android,3:IPhone,4:WPM,5:IPAD,6:PadHD,7:WpPC
+    colorful?: number; // 会员彩色弹幕类型（如 60001）
 }
 
 // api-in -> server-request
@@ -39,6 +40,7 @@ interface IRequestData {
     mode: number;
     rnd: number;
     plat: number;
+    colorful?: number;
 }
 
 // api-out -> module
@@ -51,6 +53,15 @@ interface IOutData {
         dmid_str: string;
         visible: boolean;
         action: string;
+        /** 新版彩蛋弹幕：animation JSON（如 id=20005 前缀图片） */
+        animation?: string;
+        /** 服务端改写的弹幕文本 */
+        dm_content?: string;
+        /** 会员彩色弹幕的渐变资源 */
+        colorful_src?: {
+            type?: number;
+            src?: string;
+        };
     };
 }
 

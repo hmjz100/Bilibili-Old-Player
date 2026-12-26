@@ -11,6 +11,12 @@ import { ILinkDM } from "../../plugins/link-dm";
 import { IReserve } from "../../plugins/reserve";
 import { IScoreDM } from "../../plugins/score-dm";
 import { IScoreSummary } from "../../plugins/score-summary";
+import {
+    normalizeColorfulProtocol,
+    normalizeDmResource,
+    parseDmAnimation,
+} from "@jsc/danmaku/common/utils";
+import { isSpecialEffectId } from "@jsc/danmaku/component/effects-layer";
 import Danmaku from "../danmaku";
 import { IPoputBodyInterface } from "../popup";
 import { PopupBase } from "../popup/popup-base";
@@ -351,7 +357,7 @@ export default class LoadPb {
             retry: 1,
         };
         this.allHistory[date].load.then(({ data }) => {
-            this.appendDm(data?.elems);
+            this.appendDm(data?.elems, data?.colorfulSrc);
             this.player.trigger(STATE.EVENT.PLAYER_SEND, { dmAllNum: this.allDM.length });
         });
         return this.allHistory[date].load;
@@ -382,7 +388,7 @@ export default class LoadPb {
                 this.basSegment[url] = this.protoBuffer
                     .loadDmPb(url, false)
                     .then((res: IDmResponse) => {
-                        this.appendDm(res.data?.elems);
+                        this.appendDm(res.data?.elems, res.data?.colorfulSrc);
                     })
                     .catch(() => {
                         this.dmTrack.bas++;
@@ -414,7 +420,7 @@ export default class LoadPb {
 
                 const addTime = performance.now();
 
-                this.appendDm(data?.elems);
+                this.appendDm(data?.elems, data?.colorfulSrc);
 
                 this.dmTrack.appendtime += performance.now() - addTime;
                 this.dmTrack.loadtime += loadTime;
@@ -456,10 +462,20 @@ export default class LoadPb {
         };
     }
     // 把弹幕添加进弹幕模块
-    appendDm(danmakuArray: IDmData[]) {
+    appendDm(danmakuArray: IDmData[], colorfulSrc?: { type?: number; src?: string }[]) {
         if (!Array.isArray(danmakuArray)) return;
 
         this.allRawDM = this.allRawDM.concat(danmakuArray);
+
+        // 会员彩色弹幕的渐变资源：{ [colorful类型]: 规范化后的 colorfulImg JSON }
+        const colorfulMap: { [type: number]: string } = {};
+        if (Array.isArray(colorfulSrc)) {
+            colorfulSrc.forEach((item) => {
+                if (!item || typeof item.type === 'undefined' || !item.src) return;
+                const normalized = normalizeColorfulProtocol(item.src);
+                normalized && (colorfulMap[Number(item.type)] = normalized);
+            });
+        }
 
         let target: any;
         let action: any;
@@ -504,6 +520,39 @@ export default class LoadPb {
             const actions = this.player.send.dmActions(action);
             for (const key in actions) {
                 target[key] = actions[key];
+            }
+            // 新版彩蛋弹幕：animation = { id: 20005, resource: 'i0.hdslb.com/bfs/dm/xxx.png' }
+            // 20005 前缀图片；20006 后缀图片；20004 图片弹幕
+            const animation = item.animation ? parseDmAnimation(item.animation) : null;
+            if (animation && animation.id) {
+                const resource = normalizeDmResource(animation.resource);
+                switch (Number(animation.id)) {
+                    case 20004:
+                        if (resource) target.picture = resource;
+                        break;
+                    case 20005:
+                        resource && (target.prefixImg = resource);
+                        break;
+                    case 20006:
+                        resource && (target.suffixImg = resource);
+                        break;
+                    case 20017: {
+                        // 新版染色弹幕：animation.resource 作为渐变/纹理背景
+                        resource && (target.colorfulImg = JSON.stringify({ stroke_color: resource.replace(/^\/\//, 'https://') }));
+                        break;
+                    }
+                    default:
+                        if (isSpecialEffectId(animation.id)) {
+                            target.effectId = Number(animation.id);
+                            target.effectInfo = animation;
+                        }
+                        break;
+                }
+            }
+            // 会员彩色弹幕（如 60001 大会员渐变彩色）；是否显示由弹幕渲染时的 vipColorful 开关决定
+            if (item.colorful && colorfulMap[Number(item.colorful)]) {
+                target.colorful = Number(item.colorful);
+                target.colorfulImg = colorfulMap[Number(item.colorful)];
             }
             if (target.animation) {
                 const type = target.animation.type;

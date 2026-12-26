@@ -700,6 +700,49 @@ export class ReloadMedia {
 			that.player.config.bvid,
 			that.player.config.recommendAutoPlay,
 		);
+		// 活动页播单：旧播放器内部换集（分P列表 / 下一个按钮 / 历史记录）完成后，用活动页自己的
+		// reloadVideoInfo 状态同步当前选中卡片与视频信息（等价于页面 handleClickVideo 的最后一步）
+		if (/\/festival\//.test(location.pathname)) {
+			try {
+				const pvm: any = (document.querySelector('.festival-video-player') as any)?.__vue__;
+				const aid = Number(that.player.config.aid);
+				const cid = Number(that.player.config.cid);
+				if (
+					pvm &&
+					typeof pvm.setReloadVideoInfo === 'function' &&
+					(!pvm.reloadVideoInfo ||
+						Number(pvm.reloadVideoInfo.aid) !== aid ||
+						Number(pvm.reloadVideoInfo.cid) !== cid)
+				) {
+					let episodeId: any = null;
+					const state: any = (window as any).__INITIAL_STATE__;
+					if (state && state.videoSections) {
+						for (const section of state.videoSections) {
+							for (const episode of section.episodes || []) {
+								if (
+									Number(episode.cid) === cid ||
+									(episode.pages || []).some((p: any) => Number(p.cid) === cid)
+								) {
+									episodeId = episode.id;
+								}
+							}
+						}
+					}
+					pvm.setReloadVideoInfo({
+						aid,
+						cid,
+						bvid: that.player.config.bvid,
+						origin: 'Section',
+						episodeId,
+					});
+					const svm: any = (document.querySelector('.video-sections') as any)?.__vue__;
+					if (svm) {
+						if (typeof svm.initFindVideo === 'function') svm.initFindVideo(aid);
+						svm.curCid = cid;
+					}
+				}
+			} catch (e) { }
+		}
 	}
 
 	tellPage(p: number | false, aid: any, cid: any, bvid: string, isRecommendPlay?: boolean) {

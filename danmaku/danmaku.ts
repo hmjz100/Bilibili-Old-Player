@@ -9,6 +9,7 @@ import OrderList from './component/order_list';
 import DivManager from './component/manager/css3-manager';
 import CanvasManager from './component/manager/canvas-manager';
 import CanvasRender from './component/render/canvas-render';
+import EffectsLayer, { isSpecialEffectId } from './component/effects-layer';
 
 import AnyObject from './interface/any_object';
 import IDanmakuConfigInterface from './interface/danmaku_config';
@@ -25,6 +26,8 @@ class Danmaku {
     time: number; // 弹幕时间轴
     paused: boolean;
     manager!: DivManager | CanvasManager;
+    /** 新版特殊弹幕（烟花/黑洞等特效）覆盖层 */
+    effects?: EffectsLayer;
     visualArray: BinaryArray<IRenderExtInterface>;
     timeLine: OrderList;
 
@@ -163,6 +166,10 @@ class Danmaku {
     }
 
     addTimely(danmaku: ITextDataInterface) {
+        if (danmaku && (<any>danmaku).effectId && isSpecialEffectId((<any>danmaku).effectId)) {
+            this.addSpecialEffect(danmaku);
+            return;
+        }
         const renderDanmaku = this.renderDanmaku(danmaku);
         const mustShow = renderDanmaku.border && this.config.visible;
         if (danmaku.stime === -1) {
@@ -414,6 +421,12 @@ class Danmaku {
 
     multipleAdd(danmakuList: ITextDataInterface[]) {
         if (danmakuList && danmakuList.length) {
+            // 特殊弹幕不走常规排版/滚动，而是交给特效覆盖层
+            const effectList = danmakuList.filter(d => d && (<any>d).effectId && isSpecialEffectId((<any>d).effectId));
+            if (effectList.length) {
+                danmakuList = danmakuList.filter(d => !(d && (<any>d).effectId && isSpecialEffectId((<any>d).effectId)));
+                effectList.forEach(d => this.addSpecialEffect(d));
+            }
             this.danmakuArray = this.danmakuArray.concat(danmakuList);
             this.sortDmById(this.danmakuArray);
             this.timeLine.insertMulti(danmakuList);
@@ -424,6 +437,17 @@ class Danmaku {
                 this.config.countUpdating(this.danmakuArray.length);
             }
         }
+    }
+
+    private addSpecialEffect(danmaku: ITextDataInterface) {
+        if (!this.effects) {
+            const container = this.config.container;
+            if (!container) return;
+            const host = container.tagName === 'CANVAS' ? <HTMLElement>container.parentElement : container;
+            if (!host) return;
+            this.effects = new EffectsLayer(host, () => this.time / 1000);
+        }
+        this.effects.add(danmaku);
     }
 
     // 从小到大排序弹幕
@@ -681,11 +705,33 @@ class Danmaku {
                         }
                     }
                     break;
+                case 'dmEgg':
+                case 'vipColorful':
+                    if (arguments.length === 1) {
+                        return (<any>this.config)[key];
+                    } else {
+                        (<any>this.config)[key] = value;
+                        if (this.manager) {
+                            (<any>this.manager.config)[key] = value;
+                            this.refreshManager();
+                        }
+                    }
+                    break;
                 default:
                     this.manager && this.manager.option(key, value);
                     break;
             }
         }
+    }
+
+    /** 样式开关切换后，用当前配置重建渲染层并重绘当前屏弹幕 */
+    private refreshManager() {
+        if (!this.manager) return;
+        const container = this.config.container;
+        this.manager.destroy();
+        this.manager = this.createManager(this.config.type);
+        this.config.containerUpdating(container);
+        this.seek(this.time / 1000, true);
     }
 
     /**
@@ -782,12 +828,15 @@ class Danmaku {
 
     /** 清屏 */
     clear(): void {
+        this.effects && this.effects.reset(this.time / 1000);
         this.manager.clearVisualList();
         this.animateTime = 0;
     }
 
     destroy(): void {
         this.worker && this.worker.terminate();
+        this.effects && this.effects.destroy();
+        this.effects = undefined;
         this.pause();
         this.clear();
         this.outDmidList = [];

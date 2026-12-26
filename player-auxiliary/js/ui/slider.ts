@@ -144,6 +144,27 @@ export class Slider extends Base {
             ? this.getEventsPage(e).x - this.handle.position().left + this.handleWidth() / 2
             : this.getEventsPage(e).y - this.handle.position().top - this.handleHeight();
 
+        // 拖出 iframe 后不会收到 iframe 内的 mouseup：监听 documentElement mouseleave / window blur，
+        // 一离开就按松开处理，避免鼠标移回来仍保持拖动状态
+        const outsideEls: any[] = [];
+        that.document.each(function (this: any) {
+            if (this.documentElement) outsideEls.push(this.documentElement);
+            if (this.defaultView) outsideEls.push(this.defaultView);
+        });
+        const release = function () {
+            that.retry = 0;
+            that.unbind(<any>$(document), EVENTLIST.mousemove);
+            that.unbind(that.document, EVENTLIST.mouseup);
+            $(outsideEls).off('.sliderRelease');
+            $(document).off('visibilitychange.sliderRelease');
+            that.trigger('change', { value: that.options.valueGetAnalyze!(that.progress) }, that.handle);
+            that.options.hint && that.hint?.html('').hide();
+        };
+        $(outsideEls).on('mouseleave.sliderRelease blur.sliderRelease', release);
+        $(document).on('visibilitychange.sliderRelease', function () {
+            if (document.hidden) release();
+        });
+
         this.bind($(document), EVENTLIST.mousemove, function (this: Slider, e: IEvent) {
             that.retry++;
             e.preventDefault();
@@ -157,13 +178,7 @@ export class Slider extends Base {
             }
         });
 
-        this.bind(this.document, EVENTLIST.mouseup, function (this: Slider) {
-            that.retry = 0;
-            that.unbind(<any>$(document), EVENTLIST.mousemove);
-            that.unbind(this.document, EVENTLIST.mouseup);
-            that.trigger("change", { value: that.options.valueGetAnalyze!(that.progress) }, that.handle);
-            that.options.hint && that.hint?.html("").hide();
-        });
+        this.bind(this.document, EVENTLIST.mouseup, release);
     }
     private moveHandle(v: number) {
         const width = this.options.aclinic

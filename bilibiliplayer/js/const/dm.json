@@ -139,6 +139,23 @@
                                                             "rule": "repeated",
                                                             "type": "DanmakuElem",
                                                             "id": 1
+                                                        },
+                                                        "colorfulSrc": {
+                                                            "rule": "repeated",
+                                                            "type": "DmColorful",
+                                                            "id": 5
+                                                        }
+                                                    }
+                                                },
+                                                "DmColorful": {
+                                                    "fields": {
+                                                        "type": {
+                                                            "type": "int32",
+                                                            "id": 1
+                                                        },
+                                                        "src": {
+                                                            "type": "string",
+                                                            "id": 2
                                                         }
                                                     }
                                                 },
@@ -195,6 +212,30 @@
                                                         "attr": {
                                                             "type": "int32",
                                                             "id": 13
+                                                        },
+                                                        "animation": {
+                                                            "type": "string",
+                                                            "id": 22
+                                                        },
+                                                        "extra": {
+                                                            "type": "string",
+                                                            "id": 23
+                                                        },
+                                                        "colorful": {
+                                                            "type": "int32",
+                                                            "id": 24
+                                                        },
+                                                        "type": {
+                                                            "type": "int32",
+                                                            "id": 25
+                                                        },
+                                                        "oid": {
+                                                            "type": "int64",
+                                                            "id": 26
+                                                        },
+                                                        "dm_from": {
+                                                            "type": "int32",
+                                                            "id": 27
                                                         }
                                                     }
                                                 },

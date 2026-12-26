@@ -9,6 +9,7 @@ import ITextDataInterface from '../../interface/text_data';
 import IRenderExtInterface from '../../interface/render_ext';
 import densityFilter from './../density-filter';
 import { loadImg, loadSvg } from '../preload-img';
+import { getColorfulStrokeUrl, isDmEggEnabled, isVipColorfulEnabled } from '../../common/utils';
 
 export interface IHideDm {
     text: IRenderExtInterface;
@@ -23,6 +24,8 @@ abstract class Manager {
     timeLine: OrderList;
     private danmakuModes: IInstanceSetInterface;
     private hasHighDm!: boolean; // 当前屏是否有高赞弹幕
+    /** 是否已销毁：忽略异步图片预加载完成后的旧回调，避免刷新渲染层后残留弹幕 */
+    private destroyed = false;
 
     lastTime: number;
     config: IDanmakuConfigExtInterface;
@@ -83,18 +86,37 @@ abstract class Manager {
             const mode = this.danmakuModes[danmaku.mode];
             if (mode) {
                 danmaku.on = true;
-                if (danmaku.picture) {
+                if (danmaku.picture && isDmEggEnabled(this.config)) {
                     // 过滤彩蛋弹幕
                     loadImg(danmaku.picture)
                         .then(() => {
+                            if (this.destroyed) return;
                             this.cDmlist.push({ text: this.getText(danmaku, precise), mode });
                         })
                         .catch(() => {
+                            if (this.destroyed) return;
                             danmaku.picture = '';
                             this.renderHead(danmaku, mode, precise);
                         });
                 } else {
-                    this.renderHead(danmaku, mode, precise);
+                    // 新版彩蛋弹幕（前缀/后缀图）与 canvas 下的会员彩色弹幕：先预载图片
+                    const effectUrls: string[] = [];
+                    if (isDmEggEnabled(this.config)) {
+                        danmaku.prefixImg && effectUrls.push(danmaku.prefixImg);
+                        danmaku.suffixImg && effectUrls.push(danmaku.suffixImg);
+                    }
+                    if (this.config.type === 'canvas' && isVipColorfulEnabled(this.config) && danmaku.colorfulImg) {
+                        const gradient = getColorfulStrokeUrl(danmaku.colorfulImg);
+                        gradient && effectUrls.push(gradient);
+                    }
+                    if (effectUrls.length) {
+                        Promise.all(effectUrls.map((url) => loadImg(url).catch(() => null))).then(() => {
+                            if (this.destroyed) return;
+                            this.cDmlist.push({ text: this.getText(danmaku, precise), mode });
+                        });
+                    } else {
+                        this.renderHead(danmaku, mode, precise);
+                    }
                 }
                 return true;
             }
@@ -107,6 +129,7 @@ abstract class Manager {
                 // 过滤头像弹幕
                 loadImg(danmaku.headImg, danmaku.flag)
                     .then(() => {
+                        if (this.destroyed) return;
                         this.cDmlist.push({ text: this.getText(danmaku, precise), mode });
                     })
                     .catch(() => { });
@@ -115,6 +138,7 @@ abstract class Manager {
             if (danmaku.likes) {
                 loadSvg('like')
                     .then(() => {
+                        if (this.destroyed) return;
                         this.cDmlist.push({ text: this.getText(danmaku, precise), mode });
                     })
                     .catch(() => { });
@@ -407,7 +431,27 @@ abstract class Manager {
     }
 
     destroy() {
+        this.destroyed = true;
         this.clearVisualList();
+        // cDmlist 里的弹幕元素已经插入容器但尚未排版，清空可视列表时也要一并移除，否则会静止残留在画面上
+        while (this.cDmlist.length) {
+            const dm = this.cDmlist.shift()!;
+            try {
+                dm.text && (<any>dm.text).textFree && (<any>dm.text).textFree();
+            } catch (e) { }
+        }
+        while (this.hideList.length) {
+            const dm = this.hideList.shift()!;
+            try {
+                dm.text && (<any>dm.text).textFree && (<any>dm.text).textFree();
+            } catch (e) { }
+        }
+        while (this.recyclingDivList.length) {
+            const item = this.recyclingDivList.pop()!;
+            try {
+                item.div && item.div.parentNode && item.div.parentNode.removeChild(item.div);
+            } catch (e) { }
+        }
     }
 
     /**

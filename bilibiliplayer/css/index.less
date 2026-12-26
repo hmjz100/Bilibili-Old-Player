@@ -3900,6 +3900,31 @@ input {
 	border-color: #fff
 }
 
+.bilibili-player-color-picker-container .bilibili-player-color-picker-panel .color-span:hover {
+	z-index: 10;
+	border-color: #fff
+}
+
+.bilibili-player-color-picker-container .bilibili-player-color-picker-panel .bilibili-player-color-picker-colorful-row {
+	clear: both;
+	width: auto;
+	float: none;
+	margin-left: -1px;
+	display: block
+}
+
+.bilibili-player-color-picker-container .bilibili-player-color-picker-panel .color-span-colorful {
+	width: 12px;
+	height: 12px;
+	box-sizing: border-box;
+	border: 1px solid #000;
+	margin: -1px 0 0 -1px;
+	float: left;
+	background-size: 100% 100%;
+	background-position: center;
+	cursor: pointer
+}
+
 .bilibili-player-color-picker-container .bilibili-player-color-picker-input-group {
 	height: 36px
 }
@@ -10060,4 +10085,291 @@ input.bpui-button.bpui-button-icon-only {
 .bpui-tab-list-type-radios .bpui-tab-list-row.bpui-state-selected {
 	color: #00a1d6;
 	border: none
+}
+
+/* 活动页宽屏：把在线人数 + 弹幕列表放进页面自带的 #danmukuBox（保留活动页块块的背景与文本色） */
+#danmukuBox.bilibili-player-danmuku-box {
+	--blod-festival-box-color: #71f0ff;
+	position: relative;
+	overflow: hidden;
+	color: var(--blod-festival-box-color)
+}
+
+#danmukuBox.bilibili-player-danmuku-box .danmaku-wrap {
+	display: block;
+	height: auto
+}
+
+/* 上面部分：在线人数（沿用旧版在线人数结构） */
+#danmukuBox .bilibili-player-danmuku-box-top {
+	padding: 12px 16px 0;
+	font-size: 12px;
+	line-height: 22px;
+	color: inherit;
+	white-space: nowrap
+}
+
+#danmukuBox .bilibili-player-danmuku-box-info {
+	display: -webkit-inline-box;
+	display: -ms-inline-flexbox;
+	display: inline-flex;
+	-webkit-box-align: baseline;
+	-ms-flex-align: baseline;
+	align-items: baseline;
+	line-height: 22px;
+	vertical-align: top
+}
+
+#danmukuBox .bilibili-player-danmuku-box-top .bilibili-player-watching,
+#danmukuBox .bilibili-player-danmuku-box-top .bilibili-player-danmaku-number {
+	display: inline-block;
+	padding: 0;
+	font-size: 12px;
+	line-height: 22px;
+	height: auto;
+	color: inherit;
+	white-space: nowrap;
+	vertical-align: baseline
+}
+
+#danmukuBox .bilibili-player-danmuku-box-top .bilibili-player-watching-number {
+	margin-right: 2px;
+	padding: 0;
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 22px;
+	color: inherit
+}
+
+#danmukuBox .bilibili-player-danmuku-box-top .bilibili-player-danmaku-split,
+#danmukuBox .bilibili-player-danmuku-box-top .bilibili-player-danmaku-max {
+	display: none
+}
+
+/* 下面部分：新版页面样式的标题行「弹幕列表 ⋮ …… ⌄」 */
+#danmukuBox .bilibili-player-danmuku-box-header {
+	position: relative;
+	display: -webkit-box;
+	display: -ms-flexbox;
+	display: flex;
+	-webkit-box-align: center;
+	-ms-flex-align: center;
+	align-items: center;
+	height: 44px;
+	padding: 0 16px;
+	box-sizing: border-box;
+	font-size: 16px;
+	line-height: 44px;
+	color: inherit;
+	cursor: pointer;
+	-webkit-user-select: none;
+	user-select: none
+}
+
+#danmukuBox .bilibili-player-danmuku-box-title {
+	font-size: 16px;
+	line-height: 44px;
+	white-space: nowrap
+}
+
+#danmukuBox .bilibili-player-danmuku-box-more {
+	display: -webkit-inline-box;
+	display: -ms-inline-flexbox;
+	display: inline-flex;
+	-webkit-box-align: center;
+	-ms-flex-align: center;
+	align-items: center;
+	-webkit-box-pack: center;
+	-ms-flex-pack: center;
+	justify-content: center;
+	width: 24px;
+	height: 44px;
+	margin-left: 2px;
+	cursor: pointer;
+	opacity: .95
+}
+
+#danmukuBox .bilibili-player-danmuku-box-more:hover {
+	opacity: 1
+}
+
+#danmukuBox .bilibili-player-danmuku-box-more svg {
+	fill: currentColor
+}
+
+#danmukuBox .bilibili-player-danmuku-box-arrow {
+	display: -webkit-inline-box;
+	display: -ms-inline-flexbox;
+	display: inline-flex;
+	-webkit-box-align: center;
+	-ms-flex-align: center;
+	align-items: center;
+	-webkit-box-pack: center;
+	-ms-flex-pack: center;
+	justify-content: center;
+	width: 24px;
+	height: 44px;
+	margin-left: auto;
+	-webkit-transition: -webkit-transform .2s;
+	transition: transform .2s
+}
+
+#danmukuBox .bilibili-player-danmuku-box-arrow svg {
+	display: block
+}
+
+#danmukuBox.bilibili-player-danmuku-box:not(.bilibili-player-danmuku-box-collapsed) .bilibili-player-danmuku-box-arrow {
+	-webkit-transform: rotate(180deg);
+	transform: rotate(180deg)
+}
+
+/* 三点菜单 */
+#danmukuBox .bilibili-player-danmuku-box-menu {
+	position: absolute;
+	left: 112px;
+	top: 40px;
+	z-index: 30;
+	display: none;
+	min-width: 96px;
+	padding: 10px 0;
+	box-sizing: border-box;
+	background: #fff;
+	border: 1px solid #99a2aa;
+	border-radius: 4px;
+	-webkit-box-shadow: 0 2px 1px 0 #e2e2e2;
+	box-shadow: 0 2px 1px 0 #e2e2e2;
+	line-height: 1.4
+}
+
+#danmukuBox .bilibili-player-danmuku-box-menu.show {
+	display: block
+}
+
+#danmukuBox .bilibili-player-danmuku-box-menu:before {
+	content: "";
+	position: absolute;
+	top: -4px;
+	left: 10px;
+	width: 6px;
+	height: 6px;
+	border: 1px solid #99a2aa;
+	-webkit-transform: rotate(45deg);
+	transform: rotate(45deg);
+	border-bottom-color: #fafafa;
+	border-right-color: #fafafa;
+	background-color: #fff
+}
+
+#danmukuBox .bilibili-player-danmuku-box-menu-item {
+	display: block;
+	height: 30px;
+	line-height: 30px;
+	padding: 0 14px 0 22px;
+	font-size: 12px;
+	text-align: left;
+	color: #222;
+	background-color: #fff;
+	white-space: nowrap;
+	cursor: pointer;
+	position: relative;
+	-webkit-transition: background-color .3s;
+	transition: background-color .3s
+}
+
+#danmukuBox .bilibili-player-danmuku-box-menu-item:hover {
+	background-color: #e5e9ef
+}
+
+/* 三点菜单在收起状态下也要完整显示，不能被盒子的 overflow:hidden 裁掉 */
+#danmukuBox.bilibili-player-danmuku-box.bilibili-player-danmuku-box-menu-open {
+	overflow: visible
+}
+
+/* 展开后的白底列表区域：不设边框/内边距，直接占满 */
+#danmukuBox .bilibili-player-danmuku-box-body.bilibili-player {
+	display: block;
+	width: 100%;
+	height: 400px;
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	overflow: hidden
+}
+
+#danmukuBox.bilibili-player-danmuku-box-collapsed .bilibili-player-danmuku-box-body {
+	display: none
+}
+
+/* Embed 页（player.bilibili.com/player.html 等）：底部弹幕栏最左侧的经典蓝色 BiliBili logo 按钮，占 1.5 个按钮宽（60px） */
+.bilibili-player-video-sendbar > a.bilibili-player-video-btn-bilibili-logo {
+	display: -webkit-box;
+	display: -ms-flexbox;
+	display: flex;
+	-webkit-box-align: center;
+	-ms-flex-align: center;
+	align-items: center;
+	-webkit-box-pack: center;
+	-ms-flex-pack: center;
+	justify-content: center;
+	-ms-flex: none;
+	flex: none;
+	width: 60px;
+	height: 38px;
+	line-height: normal;
+	cursor: pointer;
+	text-align: center;
+	text-decoration: none;
+	background-color: transparent;
+	color: #00a1d6
+}
+
+.bilibili-player-video-sendbar > a.bilibili-player-video-btn-bilibili-logo:hover {
+	background-color: #f4f5f7
+}
+
+.bilibili-player-video-sendbar > a.bilibili-player-video-btn-bilibili-logo svg {
+	display: block;
+	width: 46px;
+	height: auto;
+	pointer-events: none
+}
+
+#danmukuBox .bilibili-player-danmuku-box-body .bilibili-player-auxiliary-area {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	background: #fff;
+	border-radius: 0;
+	overflow: hidden
+}
+
+#danmukuBox .bilibili-player-danmuku-box-body .bilibili-player-info,
+#danmukuBox .bilibili-player-danmuku-box-body .bilibili-player-filter {
+	display: none !important
+}
+
+#danmukuBox .bilibili-player-danmuku-box-body .bilibili-player-wraplist {
+	height: 100%;
+	width: 100%;
+	padding-top: 0;
+	margin-top: 0
+}
+
+#danmukuBox .bilibili-player-danmuku-box-body .bilibili-player-danmaku {
+	height: 100%
+}
+
+/* 活动页盒子里已由头部显示「高级弹幕」标题：隐藏面板自带的占位标题栏，避免把内容挤到下边界外 */
+#danmukuBox .bilibili-player-danmuku-box-body .bilibili-player-adv-danmaku > .bilibili-player-panel-title {
+	display: none
+}
+
+#danmukuBox .bilibili-player-danmuku-box-body .bilibili-player-adv-danmaku {
+	overflow-x: hidden
 }

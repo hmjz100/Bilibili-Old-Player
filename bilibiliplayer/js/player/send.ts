@@ -7,6 +7,11 @@ import ApiCMDPost, { ApiCMDInData, ApiCMDOutData } from '../io/api-dm-cmd-post';
 import { ICommandDm } from './proto/proto-buffer';
 import svg from './svg';
 import { parseAction } from './proto/load-pb';
+import {
+    normalizeColorfulProtocol,
+    normalizeDmResource,
+    parseDmAnimation,
+} from '@jsc/danmaku/common/utils';
 import ApiDmSetting, { ApiDmSettingInData } from '../io/api-dm-setting';
 import ColorPicker from '@jsc/player-auxiliary/js/panel/color-picker';
 import { Button } from '@jsc/player-auxiliary/js/ui/button';
@@ -22,7 +27,24 @@ interface ISendConfig {
     color?: number;
     rnd?: number;
     updm?: boolean;
+    /** 会员彩色弹幕类型（如 60001 大会员渐变彩色），0 表示普通弹幕 */
+    colorful?: number;
     [key: string]: any;
+}
+
+/** 是否为独立 Embed 播放页（player.bilibili.com/player.html、webplayer/embed 等） */
+function isEmbedPagePlayer() {
+    try {
+        const host = location.hostname;
+        const path = location.pathname;
+        return (
+            /(^|\.)player\.bilibili\.com$/i.test(host) ||
+            /\/webplayer\/embed/i.test(path) ||
+            /\/player\.html$/i.test(path)
+        );
+    } catch (e) {
+        return false;
+    }
 }
 class Send {
     template: any;
@@ -66,6 +88,7 @@ class Send {
             color: 16777215, // 颜色FFF 0xFFFFFF = 16777215
             rnd: this.player.pid, // 随机值
             updm: false, // 当前用户up主身份标识
+            colorful: 0, // 会员彩色弹幕类型
         };
 
         this.STATUS_TIPS = {};
@@ -144,7 +167,20 @@ class Send {
         if (this.player.config.seasonId) {
             ogv = `${prefix}-ogv-hide`;
         }
+        // Embed 页面（player.bilibili.com/player.html 等）：底部弹幕栏最左侧加经典蓝色 BiliBili logo 按钮，点击新标签页打开原视频
+        let embedLogo = '';
+        if (isEmbedPagePlayer()) {
+            const cfg: any = this.player.config || {};
+            const videoUrl = cfg.bvid
+                ? `https://www.bilibili.com/video/${cfg.bvid}/`
+                : `https://www.bilibili.com/video/av${cfg.aid}/`;
+            const pageUrl = cfg.p && Number(cfg.p) > 1 ? `${videoUrl}?p=${cfg.p}` : videoUrl;
+            embedLogo =
+                `<a class="${prefix}-video-btn ${prefix}-video-btn-bilibili-logo" href="${pageUrl}" target="_blank" rel="noopener noreferrer" title="在哔哩哔哩打开" data-tooltip="1" data-position="top-left" data-text="在哔哩哔哩打开">` +
+                `${svg.bilibiliLogoBlue}</a>`;
+        }
         return `
+        ${embedLogo}
         <div name="danmuku_choose" class="${prefix}-video-btn ${prefix}-video-btn-danmaku">
 	<i name="danmuku_choose" class="${prefix}-iconfont ${prefix}-iconfont-danmaku icon-24danmusetting" data-tooltip="1" data-position="top-left" data-text="弹幕选择"></i>
 </div>
@@ -224,6 +260,7 @@ class Send {
 
             this.danmakuColorPicker = new ColorPicker(this.player, this.template.colorbtn, {
                 triggerBtn: this.template.colorbtn,
+                enableColorful: true,
                 callback: function (callback: Function) {
                     player.userLoadedCallback(status => {
                         callback(status.danmaku?.color);
@@ -701,8 +738,11 @@ class Send {
             if (player.config.bvid) {
                 delete data.aid;
             }
+            if (this.config['colorful']) {
+                data.colorful = this.config['colorful'];
+            }
             const userStatus = player.user.status();
-            const danmaku = {
+            const danmaku: any = {
                 stime: player.currentTime()! + 0.01,
                 mode: data['mode'],
                 size: data['fontsize'],
@@ -748,6 +788,13 @@ class Send {
                         // result.data.action = 'upEgg:1?animation=1&delay=30&delays=%5B30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%2C30%5D&resource=http%3A%2F%2Fuat-i0.hdslb.com%2Fbfs%2Fdm%2Fgif_frames%2Fgif_frames_1630305332.zip&resource_type=2&text_img='
                         // 互动弹幕判断
                         const action = parseAction(result.data.action);
+                        // 新版彩蛋弹幕：animation JSON（20005 前缀图 / 20006 后缀图 / 20004 图片）
+                        const dmAnimation = result.data.animation ? parseDmAnimation(result.data.animation) : null;
+                        // 服务端可能改写弹幕文本
+                        if (result.data.dm_content) {
+                            danmaku.text = result.data.dm_content;
+                            message = result.data.dm_content;
+                        }
                         if (action.vote) {
                             this.player.popup.outVote(Number(action.vote));
                         } else if (Object.keys(action).length) {
@@ -762,6 +809,30 @@ class Send {
                         const target = this.dmActions(action);
                         for (const key in target) {
                             danmaku[<'size'>key] = target[key];
+                        }
+                        if (dmAnimation && dmAnimation.id) {
+                            const resource = normalizeDmResource(dmAnimation.resource);
+                            switch (Number(dmAnimation.id)) {
+                                case 20004:
+                                    resource && (danmaku.picture = resource);
+                                    break;
+                                case 20005:
+                                    resource && (danmaku.prefixImg = resource);
+                                    break;
+                                case 20006:
+                                    resource && (danmaku.suffixImg = resource);
+                                    break;
+                                default:
+                                    break;
+                            }
+                        }
+                        if (this.config['colorful']) {
+                            danmaku.colorful = this.config['colorful'];
+                            const colorfulSrc = result.data.colorful_src && result.data.colorful_src.src;
+                            if (colorfulSrc) {
+                                const normalized = normalizeColorfulProtocol(colorfulSrc);
+                                normalized && (danmaku.colorfulImg = normalized);
+                            }
                         }
                         if (target.animation) {
                             const type = target.animation.type;

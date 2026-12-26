@@ -1,4 +1,8 @@
-import Utils from '../../common/utils';
+import Utils, {
+    getColorfulStrokeUrl,
+    isDmEggEnabled,
+    isVipColorfulEnabled,
+} from '../../common/utils';
 import Render from './render';
 import { imgObj, svgObj, loadSvg } from '../preload-img';
 
@@ -101,7 +105,7 @@ class CanvasRender extends Render {
             // 设置opacity
             context.globalAlpha = config.opacity;
             // 彩蛋绘制
-            if (textData.picture) {
+            if (textData.picture && isDmEggEnabled(config)) {
                 const data: any = imgObj[textData.picture];
                 if (data) {
                     height = size * 1.125;
@@ -213,43 +217,90 @@ class CanvasRender extends Render {
             // 绘制轮廓
             // 有阴影时不画,节省时间
             // 最佳模仿bilibili弹幕阴影
-            context.strokeStyle = Utils.getHexColor(this.GetOutlineColor(textData));
-            context.lineWidth = borderConfig[0];
-            context.shadowBlur = borderConfig[1];
-            // context.shadowOffsetX = borderConfig[2];
-            // context.shadowOffsetY = borderConfig[3];
-            context.shadowColor = Utils.getHexColor(this.GetOutlineColor(textData));
-            for (i = 0; i < lines.length; i++) {
-                if (i > 0) {
-                    headTop = 0;
+            const colorfulGrad: any =
+                isVipColorfulEnabled(config) && textData.colorfulImg && !textData.canvas
+                    ? imgObj[getColorfulStrokeUrl(textData.colorfulImg)]
+                    : null;
+            if (colorfulGrad) {
+                // 会员彩色弹幕：文字白色，文字边缘使用左红右蓝的渐变资源
+                const layer = document.createElement('canvas');
+                layer.width = canvas.width;
+                layer.height = canvas.height;
+                const layerCtx = layer.getContext('2d') as CanvasRenderingContext2D;
+                layerCtx.font = context.font;
+                const paintText = (fill: boolean) => {
+                    for (let line = 0; line < lines.length; line++) {
+                        const lineTop = line > 0 ? 0 : headTop;
+                        if (textData.vDanmaku) {
+                            this.textVertical(
+                                layerCtx,
+                                chr,
+                                arrWidth,
+                                0,
+                                (line + 1) * size * lineHeight,
+                                width,
+                                fill,
+                                headLeft,
+                            );
+                        } else if (fill) {
+                            layerCtx.fillText(lines[line], headLeft, (line + 1) * size + lineTop);
+                        } else {
+                            layerCtx.strokeText(lines[line], headLeft, (line + 1) * size + lineTop);
+                        }
+                    }
+                };
+                // 底层：加粗描边的字形作为蒙版，再用渐变图按蒙版着色
+                layerCtx.strokeStyle = '#ffffff';
+                layerCtx.lineWidth = Math.max(2, size * 0.16);
+                layerCtx.lineJoin = 'round';
+                layerCtx.lineCap = 'round';
+                paintText(false);
+                layerCtx.globalCompositeOperation = 'source-in';
+                layerCtx.drawImage(colorfulGrad.img, 0, 0, layer.width, layer.height);
+                // 上层：白色文字填充，露出底层渐变描边
+                layerCtx.globalCompositeOperation = 'source-over';
+                layerCtx.fillStyle = '#ffffff';
+                paintText(true);
+                context.drawImage(layer, 0, 0);
+            } else {
+                context.strokeStyle = Utils.getHexColor(this.GetOutlineColor(textData));
+                context.lineWidth = borderConfig[0];
+                context.shadowBlur = borderConfig[1];
+                // context.shadowOffsetX = borderConfig[2];
+                // context.shadowOffsetY = borderConfig[3];
+                context.shadowColor = Utils.getHexColor(this.GetOutlineColor(textData));
+                for (i = 0; i < lines.length; i++) {
+                    if (i > 0) {
+                        headTop = 0;
+                    }
+                    if (textData.vDanmaku) {
+                        let x = borderConfig[2];
+                        let y = (i + 1) * size * lineHeight + borderConfig[3];
+                        this.textVertical(context, chr, arrWidth, x, y, width, false, headLeft);
+                    } else {
+                        context.strokeText(
+                            lines[i],
+                            borderConfig[2] + headLeft,
+                            (i + 1) * size + borderConfig[3] + headTop,
+                        );
+                    }
                 }
-                if (textData.vDanmaku) {
-                    let x = borderConfig[2];
-                    let y = (i + 1) * size * lineHeight + borderConfig[3];
-                    this.textVertical(context, chr, arrWidth, x, y, width, false, headLeft);
-                } else {
-                    context.strokeText(
-                        lines[i],
-                        borderConfig[2] + headLeft,
-                        (i + 1) * size + borderConfig[3] + headTop,
-                    );
-                }
-            }
 
-            // context.restore();
-            // 绘制文本
-            context.fillStyle = Utils.getHexColor(textData.color);
+                // context.restore();
+                // 绘制文本
+                context.fillStyle = Utils.getHexColor(textData.color);
 
-            for (i = 0; i < lines.length; i++) {
-                if (i > 0) {
-                    headTop = 0;
-                }
-                if (textData.vDanmaku) {
-                    let x = 0;
-                    let y = (i + 1) * size * lineHeight;
-                    this.textVertical(context, chr, arrWidth, x, y, width, true, headLeft);
-                } else {
-                    context.fillText(lines[i], headLeft, (i + 1) * size + headTop);
+                for (i = 0; i < lines.length; i++) {
+                    if (i > 0) {
+                        headTop = 0;
+                    }
+                    if (textData.vDanmaku) {
+                        let x = 0;
+                        let y = (i + 1) * size * lineHeight;
+                        this.textVertical(context, chr, arrWidth, x, y, width, true, headLeft);
+                    } else {
+                        context.fillText(lines[i], headLeft, (i + 1) * size + headTop);
+                    }
                 }
             }
         } else {
@@ -284,8 +335,39 @@ class CanvasRender extends Render {
                 }
             }
         }
+        let bitmap: HTMLCanvasElement = canvas;
+
+        // 彩蛋弹幕：在文字前/后拼接前缀、后缀图片
+        if (isDmEggEnabled(config) && !textData.vDanmaku && (textData.prefixImg || textData.suffixImg)) {
+            const pre: any = textData.prefixImg && imgObj[textData.prefixImg];
+            const suf: any = textData.suffixImg && imgObj[textData.suffixImg];
+            if (pre || suf) {
+                const imgHeight = textData.size * scaleRate * this.fontSizeScale(config) * 1.2;
+                const preWidth = pre ? (imgHeight * pre.width) / pre.height : 0;
+                const sufWidth = suf ? (imgHeight * suf.width) / suf.height : 0;
+                const oldWidth = canvas.width;
+                const oldHeight = canvas.height;
+                const newWidth = preWidth + oldWidth + sufWidth;
+                const newHeight = Math.max(oldHeight, imgHeight);
+                const outCanvas = document.createElement('canvas');
+                outCanvas.width = newWidth;
+                outCanvas.height = newHeight;
+                const out = outCanvas.getContext('2d') as CanvasRenderingContext2D;
+                if (pre) {
+                    out.drawImage(pre.img, 0, (newHeight - imgHeight) / 2, preWidth, imgHeight);
+                }
+                out.drawImage(canvas, preWidth, (newHeight - oldHeight) / 2);
+                if (suf) {
+                    out.drawImage(suf.img, preWidth + oldWidth, (newHeight - imgHeight) / 2, sufWidth, imgHeight);
+                }
+                bitmap = outCanvas;
+                width = newWidth;
+                height = newHeight;
+            }
+        }
+
         return {
-            bitmap: canvas,
+            bitmap: bitmap,
             width: width,
             height: height,
         };
