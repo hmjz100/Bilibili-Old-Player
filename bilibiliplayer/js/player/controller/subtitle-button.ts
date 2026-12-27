@@ -1,4 +1,4 @@
-﻿import STATE from '../state';
+import STATE from '../state';
 import Controller from '../controller';
 import Player from '../../player';
 import svg from '../svg';
