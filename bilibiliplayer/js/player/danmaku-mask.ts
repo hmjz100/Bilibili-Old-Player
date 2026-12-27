@@ -2,7 +2,7 @@ import SessionController from './session-controller';
 import STATE from './state';
 import Player from '../player';
 import RangeLoader, { ApiRangeInData } from '../io/xhr-range-loader';
-import Pako from 'pako';
+import * as Pako from 'pako';
 import { getDecoder } from '@shared/utils';
 
 interface IMaskConfigInterface {
