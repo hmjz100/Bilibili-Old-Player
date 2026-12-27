@@ -13,11 +13,11 @@
     "pako": "^3.0.3",
     "popmotion": "^11.0.5",
     "stylefire": "^7.0.3",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/events": "^3.0.3",
     "@types/hammerjs": "^2.0.46",
-    "@types/three": "^0.187.0"
+    "@types/three": "^0.188.0"
   }
 }
