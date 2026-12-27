@@ -5,6 +5,13 @@ on:
   push:
     paths:
       - "bilibiliplayer/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+  pull_request:
+    paths:
+      - "bilibiliplayer/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
 
 jobs:
   build:
